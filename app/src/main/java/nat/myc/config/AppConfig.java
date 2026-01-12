@@ -5,10 +5,10 @@ public class AppConfig {
     public static final String TAG = "KTESTK_K";
 
     // Tên gói ứng dụng chính (App kiếm tiền)
-    public static final String PKG_MAIN = "com.skyoutlet.F2P";
-    public static final String ACT_MAIN = "com.skyoutlet.funplay.ui.main.MainActivity";
+    public static final String PKG_MAIN = "com.gravityfortune.gravfortn";
+    public static final String ACT_MAIN = "com.unity3d.player.UnityPlayerActivity";
     // Tên gói Game mini
-    public static final String PKG_GAME = "com.skyoutlet.F2PKnifeUp";
+//    public static final String PKG_GAME = "com.skyoutlet.F2PKnifeUp";
 
     // === Cấu hình Server API ===
     public static final String SERVER_BASE_URL = "http://160.25.81.154:9000";
@@ -30,6 +30,6 @@ public class AppConfig {
     // Thời gian hoạt động và nghỉ ngơi
     public static final long ACTIVE_MIN_MS = 35 * 60_000;  // 35 phút
     public static final long ACTIVE_MAX_MS = 50 * 60_000;  // 50 phút
-    public static final long BREAK_MIN_MS  =  8 * 60_000;  // 8 phút
-    public static final long BREAK_MAX_MS  =  13 * 60_000; // 13 phút
+    public static final long BREAK_MIN_MS  =  5 * 60_000;  // 8 phút
+    public static final long BREAK_MAX_MS  =  15 * 60_000; // 13 phút
 }

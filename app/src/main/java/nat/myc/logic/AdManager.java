@@ -49,37 +49,55 @@ public class AdManager {
      */
     public void handleAds(boolean myTick, long timeoutMs, GameSession session) throws Exception {
         try {
+            session.markStartTime();
             long deadline = SystemClock.uptimeMillis() + timeoutMs;
             Utils.sleep(2000); // Đợi UI ổn định
 
             // Check nếu bị văng ra ngoài app game
-            if (!d.hasObject(By.pkg(AppConfig.PKG_GAME).depth(0))) {
+            if (!d.hasObject(By.pkg(AppConfig.PKG_MAIN).depth(0))) {
                 Log.d(AppConfig.TAG, "Màn hình nhảy sang trang khác (không phải game)");
                 d.pressBack();
             }
             if (myTick) {
                 Log.d(AppConfig.TAG, "Đợi lần đầu");
-                Utils.sleep(Utils.getRandom(16868,28686));
+                Utils.sleep(Utils.getRandom(15000,30000));
                 Log.d(AppConfig.TAG, "Đợi xong");
-                d.pressBack();
             }
             Log.d(AppConfig.TAG, "--- Bắt đầu quy trình xử lý Ads ---");
-
             while (SystemClock.uptimeMillis() < deadline) {
                 // 1. Kiểm tra thành công: Đã thấy GameView
                 if (mDevice.isGameViewVisible()) {
                     Log.d(AppConfig.TAG, ">> Đã về GameView. Pass Ads.");
-                    session.addPassedAd(); // Cập nhật thống kê PASS
                     return;
                 }
 
                 // 2. Thử bấm các điểm lịch sử (Cache)
                 Log.d(AppConfig.TAG, "Thử bấm các điểm trong Cache...");
                 if (handlePoint.loopRightPoint(d)) {
-                    session.addPassedAd();
                     return;
                 }
+                // 4. Tìm các nút dựa trên Văn bản (Text) từ Server
+                Log.d(AppConfig.TAG, "Quét tìm nút theo Text...");
+                List<String> texts;
+                try {
+                    texts = mNetwork.getAdButtonTextsFromServer(AppConfig.PKG_MAIN);
+                } catch (Exception e) {
+                    Log.e(AppConfig.TAG, "Lỗi lấy text server, dùng fallback.", e);
+                    texts = new ArrayList<>(Arrays.asList("See next", "Stay and continue", "Continue", "See Next", "X", "x", "CLOSE", "Close"));
+                }
 
+                List<Rect> findText = findByText(d, texts);
+                for (Rect r : findText) {
+                    Log.d(AppConfig.TAG, "-> Click nút text tại: " + r.centerX() + "," + r.centerY());
+                    clickXYAndReturnIfNeeded(Utils.getRandom(r.centerX() - 5, r.centerX() + 5),
+                            Utils.getRandom(r.centerY() - 5, r.centerY() + 5));
+                    Utils.sleepRandom(300, 500);
+                    if (mDevice.isGameViewVisible()) {
+                        return;
+                    }
+                    Log.d(AppConfig.TAG, "Đợi 5s sau khi bấm text...");
+                        Utils.sleep(5000);
+                }
                 // 3. Tìm các nút dựa trên hình ảnh (Pattern Class từ Server)
                 Log.d(AppConfig.TAG, "Quét tìm nút (Image Analysis)...");
                 List<Rect> rects = findAdImageBounds(d);
@@ -102,41 +120,17 @@ public class AdManager {
                     Log.d(AppConfig.TAG, "-> Click nút ảnh #" + i++ + " tại: (" + xx + "," + yy + ")");
 
                     clickXYAndReturnIfNeeded(xx, yy);
-
+                    Utils.sleepRandom(500,1500);
                     if (mDevice.isGameViewVisible()) {
                         Log.d(AppConfig.TAG, "Thành công! Lưu điểm cache: (" + xx + "," + yy + ")");
                         handlePoint.addPointRight(xx, yy);
-                        session.addPassedAd();
                         return;
                     } else {
                         d.pressBack(); // Nếu bấm sai có thể bị dẫn đi link, back lại
                     }
                 }
 
-                // 4. Tìm các nút dựa trên Văn bản (Text) từ Server
-                Log.d(AppConfig.TAG, "Quét tìm nút theo Text...");
-                List<String> texts;
-                try {
-                    texts = mNetwork.getAdButtonTextsFromServer(AppConfig.PKG_MAIN);
-                } catch (Exception e) {
-                    Log.e(AppConfig.TAG, "Lỗi lấy text server, dùng fallback.", e);
-                    texts = new ArrayList<>(Arrays.asList("See next", "Stay and continue", "Continue", "See Next", "X", "x", "CLOSE", "Close"));
-                }
 
-                List<Rect> findText = findByText(d, texts);
-                for (Rect r : findText) {
-                    Log.d(AppConfig.TAG, "-> Click nút text tại: " + r.centerX() + "," + r.centerY());
-                    clickXYAndReturnIfNeeded(Utils.getRandom(r.centerX() - 5, r.centerX() + 5),
-                            Utils.getRandom(r.centerY() - 5, r.centerY() + 5));
-
-                    if (mDevice.isGameViewVisible()) {
-                        session.addPassedAd();
-                        return;
-                    }
-
-                    Log.d(AppConfig.TAG, "Đợi 10-15s sau khi bấm text...");
-                    Utils.sleepRandom(10000, 15000);
-                }
             }
 
             // ==========================================
@@ -145,14 +139,12 @@ public class AdManager {
             if (!mDevice.isGameViewVisible()) {
                 Log.e(AppConfig.TAG, "!!! Hết giờ xử lý Ads -> FAIL !!!");
 
-                session.addFailedAd(); // Cập nhật thống kê FAIL
-
                 // 1. Chụp ảnh màn hình lỗi
                 Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
                 File cacheDir = context.getExternalCacheDir();
                 if (cacheDir == null) cacheDir = context.getCacheDir();
 
-                File screenshotFile = new File(cacheDir, "screenshot_fail_" + System.currentTimeMillis() + ".png");
+                File screenshotFile = new File(cacheDir, "screenshot_fail.png");
                 boolean success = mDevice.takeSafeScreenshot(screenshotFile);
 
                 if (success) {
@@ -172,7 +164,8 @@ public class AdManager {
                         session.markEndTime(); // Cập nhật thời gian
                         mNetwork.sendSerialLogToServer(
                                 session.getSerial(),
-                                "Lỗi",
+                                session.getRoom_hash(),
+                                "Error",
                                 session.getReportData(),
                                 AppConfig.PKG_MAIN
                         );
@@ -185,19 +178,20 @@ public class AdManager {
                 }
 
                 // 3. Vòng lặp chờ Admin debug (Giữ nguyên màn hình)
-                Log.d(AppConfig.TAG, "Vào chế độ chờ Admin Debug...");
-                int adminStatus = 1;
-                while (adminStatus == 1) {
+                Log.d(AppConfig.TAG, "Kiểm tra chế độ chờ Admin Debug...");
+                while (true) {
                     try {
-                        adminStatus = mNetwork.getAdminDebugStatus();
-                    } catch (Exception e) {
+                        int adminStatus = mNetwork.getAdminDebugStatus();
+                        if (adminStatus == 0) {
+                            Log.d(AppConfig.TAG, "Admin Status = "+adminStatus);
+                            break;
+                        }
+                        Log.d(AppConfig.TAG, "Admin Status = "+adminStatus);
                         Utils.sleep(10000);
-                        continue;
+                    } catch (Exception e) {
+                        Log.e(AppConfig.TAG, "Lỗi mạng khi check Admin Status: " + e.getMessage());
+                        Utils.sleep(10000);
                     }
-                    if (adminStatus == 0) {
-                        throw new Exception("Admin yêu cầu thoát Debug.");
-                    }
-                    Utils.sleep(10000);
                 }
             }
         } catch (Exception e){
@@ -210,23 +204,21 @@ public class AdManager {
     // PRIVATE HELPERS
     // =========================================================================
 
-    private int clickXYAndReturnIfNeeded(int x, int y) throws Exception {
+    private void clickXYAndReturnIfNeeded(int x, int y) throws Exception {
         mTouch.humanTap(x, y);
         Utils.sleepRandom(500, 700);
-
         // Kiểm tra xem có bị văng khỏi game không
-        if (!d.hasObject(By.pkg(AppConfig.PKG_GAME).depth(0))) {
+        if (!d.hasObject(By.pkg(AppConfig.PKG_MAIN).depth(0))) {
             Utils.sleepRandom(1200, 2000);
             Log.d(AppConfig.TAG, "Bị văng khỏi game -> Press Back (max 3 lần)");
             for (int i = 0; i < 3; i++) {
                 d.pressBack();
                 Utils.sleepRandom(500, 1000);
-                if (d.hasObject(By.pkg(AppConfig.PKG_GAME).depth(0))) {
-                    return 1;
+                if (d.hasObject(By.pkg(AppConfig.PKG_MAIN).depth(0))) {
+                    return;
                 }
             }
         }
-        return 0;
     }
 
     private boolean isLikelyCloseButton(Rect br, UiDevice device) {
@@ -272,11 +264,11 @@ public class AdManager {
 
         while (System.currentTimeMillis() - start < maxWait) {
             nodes = device.findObjects(By.clazz(classes));
-            if (nodes != null && !nodes.isEmpty()) break;
+            if (!nodes.isEmpty()) break;
             Utils.sleep(300);
         }
 
-        if (nodes == null || nodes.isEmpty()) return rects;
+        if (nodes.isEmpty()) return rects;
 
         for (UiObject2 n : nodes) {
             Rect b = new Rect();
@@ -310,6 +302,7 @@ public class AdManager {
         private List<Point> pointsResults = new ArrayList<>();
 
         public boolean loopRightPoint(UiDevice d) throws Exception {
+            pointsResults.sort((p1, p2) -> Integer.compare(p2.x, p1.x));
             int i = 0;
             for (Point p : pointsResults) {
                 int x = Utils.getRandom(p.x - 5, p.x + 5);
@@ -320,7 +313,7 @@ public class AdManager {
 
                 if(!mDevice.isGameViewVisible()){
                     d.pressBack();
-                    Utils.sleepRandom(300, 600);
+                    Utils.sleepRandom(500, 1500);
                 } else {
                     return true;
                 }

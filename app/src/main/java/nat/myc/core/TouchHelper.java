@@ -25,7 +25,7 @@ public class TouchHelper {
         this.uiAutomation = instrumentation.getUiAutomation();
     }
 
-    public boolean humanTap(float x, float y) {
+    public void humanTap(float x, float y) {
         try {
             // ---- 1) Random hoá vị trí trong bán kính 1–3dp
             float jitterDp = randomFloat(1f, 3.1f);
@@ -79,22 +79,20 @@ public class TouchHelper {
 
             // ---- 7) Đợi UI phản hồi tự nhiên
             SystemClock.sleep(postMs);
-            return true;
         } catch (Exception e) {
             // Log nếu cần
-            return false;
         }
     }
 
     /** Nhấn-giữ-thả như người. */
-    public void pressAndRelease(float x, float y, float size, int holdMs) throws Exception {
+    public void pressAndRelease(float x, float y, float size, int holdMs) {
         long t0 = pressDown(x, y, size);
         SystemClock.sleep(Math.max(holdMs, 25)); // giữ 1 chút
         releaseUp(x, y, size, t0);
     }
 
     /** Gửi ACTION_DOWN (nhấn). Trả về downTime để dùng cho ACTION_UP. */
-    public long pressDown(float x, float y, float size) throws Exception {
+    public long pressDown(float x, float y, float size) {
         long downTime = SystemClock.uptimeMillis();
         // Logic cũ: buildMotionEvent
         MotionEvent down = buildMotionEvent(MotionEvent.ACTION_DOWN, downTime, x, y, /*pressure=*/randomFloat(0.7f, 0.9f), size);
@@ -108,7 +106,7 @@ public class TouchHelper {
     }
 
     /** Gửi ACTION_UP (thả), sử dụng cùng downTime với lần nhấn. */
-    public void releaseUp(float x, float y, float size, long downTime) throws Exception {
+    public void releaseUp(float x, float y, float size, long downTime) {
         MotionEvent up = buildMotionEvent(MotionEvent.ACTION_UP, downTime, x, y, /*pressure=*/0.0f, size);
         // Log.d(TAG, "releaseUp tại (" + x + "," + y + "), size=" + size + ", downTime=" + downTime);
         try {

@@ -178,6 +178,7 @@ public class NetworkHelper {
 
     public void sendSerialLogToServer(
             String serial,
+            String room_hash,
             String status,
             JSONObject extraData,
             String gamePackage
@@ -194,6 +195,7 @@ public class NetworkHelper {
         // ========= Build JSON body =========
         JSONObject jsonBody = new JSONObject();
         jsonBody.put("serial", serial);
+        jsonBody.put("room_hash", room_hash);
         jsonBody.put("status", status);
         jsonBody.put("game_package", gamePackage);
         jsonBody.put("extra_data", extraData);

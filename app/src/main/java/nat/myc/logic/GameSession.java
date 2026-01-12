@@ -8,18 +8,13 @@ import org.json.JSONObject;
  */
 public class GameSession {
     private String serial = "UNKNOWN";
+    private String room_hash = "UNKNOW";
     private long startTime;
     private long endTime;
-
-    private int totalAds = 0;
-    private int passedAds = 0;
-    private int failedAds = 0;
-
     private String imageId = null;
     private final JSONObject extraData;
 
     public GameSession() {
-        this.startTime = System.currentTimeMillis();
         this.extraData = new JSONObject();
         syncData(); // Khởi tạo dữ liệu ban đầu
     }
@@ -32,22 +27,18 @@ public class GameSession {
         }
     }
 
+    public void setRoom_hash(String room_hash) {
+        if (room_hash != null) {
+            this.room_hash = room_hash;
+        }
+    }
+
     public String getSerial() {
         return serial;
     }
 
-    // --- Logic cộng dồn thống kê ---
-
-    public void addPassedAd() {
-        this.totalAds++;
-        this.passedAds++;
-        syncData();
-    }
-
-    public void addFailedAd() {
-        this.totalAds++;
-        this.failedAds++;
-        syncData();
+    public String getRoom_hash() {
+        return room_hash;
     }
 
     public void setImageId(String imageId) {
@@ -60,24 +51,20 @@ public class GameSession {
         syncData();
     }
 
-    /**
-     * Lấy JSON Object mới nhất để gửi lên Server
-     */
+    public void markStartTime() {
+        this.startTime = System.currentTimeMillis();
+        syncData();
+    }
+
     public JSONObject getReportData() {
         syncData();
         return extraData;
     }
 
-    // Đồng bộ các biến Java vào JSONObject
     private void syncData() {
         try {
             extraData.put("start_time", startTime);
             if (endTime > 0) extraData.put("end_time", endTime);
-
-            extraData.put("total_ads", totalAds);
-            extraData.put("passed_ads", passedAds);
-            extraData.put("failed_ads", failedAds);
-
             if (imageId != null) extraData.put("image_id", imageId);
         } catch (Exception e) {
             e.printStackTrace();
